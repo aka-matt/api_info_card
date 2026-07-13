@@ -91,6 +91,51 @@ Reassigning `card.config = ...` triggers an automatic re-render.
 The `config` property always takes precedence over HTML attributes when both
 are present.
 
+### Form-encoded requests (OAuth, OIDC, etc.)
+
+Some endpoints — most notably OAuth 2.0 token endpoints such as Microsoft
+identity platform or Keycloak — expect an
+`application/x-www-form-urlencoded` body instead of JSON. Set
+`requestContentType` to render and generate code in the correct format:
+
+```js
+card.config = {
+  method: 'POST',
+  endpoint: '/{tenant-id}/oauth2/v2.0/token',
+  title: 'Get access token',
+  description: 'OAuth 2.0 client credentials flow.',
+  requestContentType: 'application/x-www-form-urlencoded',
+  parameters: [
+    { name: 'client_id',     type: 'string', required: true, description: 'App client ID.' },
+    { name: 'scope',         type: 'string', required: true, description: 'Requested scope.' },
+    { name: 'client_secret', type: 'string', required: true, description: 'App client secret.' },
+    { name: 'grant_type',    type: 'string', required: true, description: 'OAuth grant type.' },
+  ],
+  requestExample: {
+    client_id: '••••••',
+    scope: 'https://graph.microsoft.com/.default',
+    client_secret: '••••••',
+    grant_type: 'client_credentials',
+  },
+  responseExample: {
+    token_type: 'Bearer',
+    expires_in: 3599,
+    access_token: 'eyJ0eXAiOiJKV1QiLCJhbGciOi...',
+  },
+};
+```
+
+With `requestContentType: "application/x-www-form-urlencoded"` the component
+will:
+
+- Render the request body as `key=value` lines.
+- Generate cURL using `--data-urlencode 'key=value'` per field.
+- Generate JavaScript using `URLSearchParams` + `'Content-Type': 'application/x-www-form-urlencoded'`.
+- Generate Python `requests` using `data={...}` (not `json=...`).
+
+See the **6. `application/x-www-form-urlencoded` body** section in
+`example.html` for a live, complete example.
+
 ## Configuration object
 
 ```ts
@@ -105,7 +150,14 @@ type Config = {
     required?: boolean;                       // Adds a "required" badge
     description?: string;                     // Help text
   }>;
-  requestExample?: unknown;                   // Rendered as JSON
+  requestContentType?: string;                // Defaults to "application/json".
+                                              // Set to "application/x-www-form-urlencoded"
+                                              // for OAuth-style endpoints; the body
+                                              // will then be rendered as key=value lines
+                                              // and code samples use --data-urlencode /
+                                              // URLSearchParams / requests data=.
+  requestExample?: unknown;                   // Rendered as JSON (or as key=value
+                                              // when requestContentType is form-urlencoded)
   responseExample?: unknown;                  // Rendered as JSON
   codeExamples?: {
     curl?: string;

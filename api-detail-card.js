@@ -537,16 +537,70 @@ async function copyText(text) {
 /**
  * Builds default code examples from method, endpoint, and requestExample.
  */
-function buildDefaultCodeExamples({ method, endpoint, requestExample }) {
+/**
+ * Encodes a plain key/value object as an `application/x-www-form-urlencoded`
+ * string. Returns null when there is nothing to encode.
+ */
+function encodeFormBody(obj) {
+  if (obj == null || typeof obj !== 'object') return null;
+  try {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(obj)) {
+      if (v === undefined) continue;
+      params.append(k, v == null ? '' : String(v));
+    }
+    return params.toString();
+  } catch (_) {
+    return Object.entries(obj)
+      .map(([k, v]) =>
+        `${encodeURIComponent(k)}=${encodeURIComponent(v == null ? '' : String(v))}`
+      )
+      .join('&');
+  }
+}
+
+/**
+ * Formats an `application/x-www-form-urlencoded` body as a multi-line block,
+ * one `key=value` pair per line. Easier to scan than the single-line form.
+ */
+function formatFormBodyForDisplay(obj) {
+  if (obj == null || typeof obj !== 'object') return '';
+  return Object.entries(obj)
+    .map(([k, v]) => `${k}=${v == null ? '' : v}`)
+    .join('\n');
+}
+
+function buildDefaultCodeExamples({
+  method,
+  endpoint,
+  requestExample,
+  requestContentType,
+}) {
   const url = `https://example.com${endpoint || ''}`;
+  const isForm =
+    String(requestContentType || '')
+      .toLowerCase()
+      .trim() === 'application/x-www-form-urlencoded';
   const hasBody =
     method !== 'GET' && method !== 'HEAD' && requestExample != null;
   const bodyObj = hasBody ? requestExample : null;
   const bodyStr = bodyObj != null ? JSON.stringify(bodyObj) : '';
 
-  // cURL
+  // ---- cURL ----
   let curl;
-  if (bodyObj != null) {
+  if (bodyObj != null && isForm) {
+    // application/x-www-form-urlencoded: one --data-urlencode per field.
+    const pairs = Object.entries(bodyObj)
+      .map(([k, v]) => {
+        const value = v == null ? '' : String(v);
+        return `  --data-urlencode '${k}=${value.replace(/'/g, "'\\''")}'`;
+      })
+      .join(' \\\n');
+    curl =
+      `curl -X ${method} "${url}" \\\n` +
+      `  --header 'Content-Type: application/x-www-form-urlencoded' \\\n` +
+      pairs;
+  } else if (bodyObj != null) {
     curl =
       `curl -X ${method} "${url}" \\\n` +
       `  -H "Content-Type: application/json" \\\n` +
@@ -555,9 +609,24 @@ function buildDefaultCodeExamples({ method, endpoint, requestExample }) {
     curl = `curl -X ${method} "${url}"`;
   }
 
-  // JavaScript fetch
+  // ---- JavaScript fetch ----
   let js;
-  if (bodyObj != null) {
+  if (bodyObj != null && isForm) {
+    const appends = Object.entries(bodyObj)
+      .map(([k, v]) => {
+        const value = v == null ? '' : String(v);
+        return `params.append('${k}', '${value.replace(/'/g, "'\\''")}');`;
+      })
+      .join('\n');
+    js =
+      `const params = new URLSearchParams();\n${appends}\n\n` +
+      `const response = await fetch('${url}', {\n` +
+      `  method: '${method}',\n` +
+      `  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },\n` +
+      `  body: params\n` +
+      `});\n` +
+      `const data = await response.json();\nconsole.log(data);`;
+  } else if (bodyObj != null) {
     js =
       `const response = await fetch('${url}', {\n` +
       `  method: '${method}',\n` +
@@ -573,7 +642,7 @@ function buildDefaultCodeExamples({ method, endpoint, requestExample }) {
       `const data = await response.json();\nconsole.log(data);`;
   }
 
-  // Python requests
+  // ---- Python requests ----
   const pyMethod = {
     GET: 'get',
     POST: 'post',
@@ -585,7 +654,19 @@ function buildDefaultCodeExamples({ method, endpoint, requestExample }) {
   }[method] || method.toLowerCase();
 
   let py;
-  if (bodyObj != null) {
+  if (bodyObj != null && isForm) {
+    const pyBody = JSON.stringify(bodyObj, null, 4)
+      .split('\n')
+      .map((line, i) => (i === 0 ? line : '    ' + line))
+      .join('\n');
+    py =
+      `import requests\n\n` +
+      `response = requests.${pyMethod}(\n` +
+      `    '${url}',\n` +
+      `    data=${pyBody}\n` +
+      `)\n` +
+      `print(response.json())`;
+  } else if (bodyObj != null) {
     py =
       `import requests\n\n` +
       `response = requests.${pyMethod}(\n` +
@@ -794,6 +875,12 @@ class ApiDetailCard extends HTMLElement {
     const responseExample =
       'responseExample' in cfg ? cfg.responseExample : undefined;
 
+    // Request body content type. Defaults to JSON for backwards compatibility;
+    // set to "application/x-www-form-urlencoded" for OAuth-style endpoints.
+    const rawContentType =
+      cfg.requestContentType ?? attr('request-content-type') ?? 'application/json';
+    const requestContentType = String(rawContentType).toLowerCase().trim();
+
     // codeExamples: when not supplied, auto-generate from method/endpoint/requestExample.
     let codeExamples = cfg.codeExamples;
     if (
@@ -805,6 +892,7 @@ class ApiDetailCard extends HTMLElement {
         method,
         endpoint,
         requestExample,
+        requestContentType,
       });
     } else {
       // Fill in any missing entries so tabs never render empty.
@@ -812,6 +900,7 @@ class ApiDetailCard extends HTMLElement {
         method,
         endpoint,
         requestExample,
+        requestContentType,
       });
       codeExamples = {
         curl: codeExamples.curl ?? defaults.curl,
@@ -827,6 +916,7 @@ class ApiDetailCard extends HTMLElement {
       description: description || '',
       parameters,
       requestExample,
+      requestContentType,
       responseExample,
       codeExamples,
     };
@@ -890,7 +980,15 @@ class ApiDetailCard extends HTMLElement {
     const requestEl = root.querySelector('[data-request-example]');
     if (requestSection && requestEl) {
       if (config.requestExample !== undefined && config.requestExample !== null) {
-        requestEl.textContent = this.#safeStringify(config.requestExample);
+        if (
+          config.requestContentType === 'application/x-www-form-urlencoded' &&
+          typeof config.requestExample === 'object'
+        ) {
+          // Render form bodies as readable `key=value` lines, one per field.
+          requestEl.textContent = formatFormBodyForDisplay(config.requestExample);
+        } else {
+          requestEl.textContent = this.#safeStringify(config.requestExample);
+        }
         requestSection.hidden = false;
       } else {
         requestSection.hidden = true;

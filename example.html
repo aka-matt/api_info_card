@@ -190,6 +190,19 @@
       description="Updates an existing user record. Provide only the fields you want to change."
       theme="auto"
     ></api-detail-card>
+
+    <h2>6. <code>application/x-www-form-urlencoded</code> body (OAuth client credentials)</h2>
+    <p class="note">
+      Endpoints such as the Microsoft identity platform token endpoint take a
+      form-encoded body instead of JSON. Set
+      <code>requestContentType</code> to <code>"application/x-www-form-urlencoded"</code>
+      and the component will render the body and auto-generated code samples
+      in the correct format (cURL <code>--data-urlencode</code>, fetch with
+      <code>URLSearchParams</code>, Python <code>requests</code> with
+      <code>data=</code>).
+    </p>
+
+    <api-detail-card id="card-oauth" theme="light"></api-detail-card>
   </div>
 
   <script type="module" src="./api-detail-card.js"></script>
@@ -351,6 +364,58 @@
 
     // -------- 5. Auto theme via attribute only --------
     // Reuses attributes set in HTML; nothing extra needed here.
+
+    // -------- 6. OAuth-style form-urlencoded endpoint --------
+    const oauthCard = document.getElementById('card-oauth');
+    oauthCard.config = {
+      method: 'POST',
+      endpoint: '/{tenant-id}/oauth2/v2.0/token',
+      title: 'Get a Microsoft Graph access token',
+      description:
+        'Acquires an OAuth 2.0 access token using the client credentials flow ' +
+        'against the Microsoft identity platform. The body is sent as ' +
+        'application/x-www-form-urlencoded.',
+      requestContentType: 'application/x-www-form-urlencoded',
+      parameters: [
+        {
+          name: 'client_id',
+          type: 'string',
+          required: true,
+          description: 'The application (client) ID assigned by the Microsoft Entra admin center.',
+        },
+        {
+          name: 'scope',
+          type: 'string',
+          required: true,
+          description:
+            'The resource the token should be issued for. For app-only tokens, use "https://graph.microsoft.com/.default".',
+        },
+        {
+          name: 'client_secret',
+          type: 'string',
+          required: true,
+          description: 'The client secret configured for the app registration.',
+        },
+        {
+          name: 'grant_type',
+          type: 'string',
+          required: true,
+          description: 'Must be set to "client_credentials" for this flow.',
+        },
+      ],
+      requestExample: {
+        client_id: '••••••',
+        scope: 'https://graph.microsoft.com/.default',
+        client_secret: '••••••',
+        grant_type: 'client_credentials',
+      },
+      responseExample: {
+        token_type: 'Bearer',
+        expires_in: 3599,
+        ext_expires_in: 3599,
+        access_token: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsIng1dCI6Ik5HVEZ2ZEstZnl0aEV1Q...',
+      },
+    };
 
     // Helpful for debugging from devtools:
     window.__apiCardClass = ApiDetailCard;
