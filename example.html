@@ -203,6 +203,18 @@
     </p>
 
     <api-detail-card id="card-oauth" theme="light"></api-detail-card>
+
+    <h2>7. <code>application/xml</code> request and response</h2>
+    <p class="note">
+      Some legacy and integration APIs (SOAP, RSS, classic CRUD services) take
+      and return <code>application/xml</code>. Set
+      <code>requestContentType</code> and <code>responseContentType</code> to
+      <code>"application/xml"</code>. The body is rendered verbatim, the
+      generated samples use the right Content-Type header, and a colored
+      <strong>XML</strong> badge appears in the top-right of each body panel.
+    </p>
+
+    <api-detail-card id="card-xml" theme="light"></api-detail-card>
   </div>
 
   <script type="module" src="./api-detail-card.js"></script>
@@ -415,6 +427,57 @@
         ext_expires_in: 3599,
         access_token: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsIng1dCI6Ik5HVEZ2ZEstZnl0aEV1Q...',
       },
+    };
+
+    // -------- 7. XML request and response --------
+    const xmlCard = document.getElementById('card-xml');
+    xmlCard.config = {
+      method: 'POST',
+      endpoint: '/api/v1/orders',
+      title: 'Create an order (XML)',
+      description:
+        'Legacy integration endpoint that accepts and returns XML. Both the ' +
+        'request and response bodies are rendered with an "XML" format badge ' +
+        'in the top-right of each panel.',
+      requestContentType: 'application/xml',
+      responseContentType: 'application/xml',
+      parameters: [
+        {
+          name: 'customer',
+          type: 'string',
+          required: true,
+          description: 'Full name of the customer placing the order.',
+        },
+        {
+          name: 'items',
+          type: 'array',
+          required: true,
+          description: 'One or more line items, each with sku and quantity.',
+        },
+      ],
+      requestExample:
+`<?xml version="1.0" encoding="UTF-8"?>
+<order>
+  <customer>Ada Lovelace</customer>
+  <items>
+    <item>
+      <sku>BOOK-001</sku>
+      <quantity>1</quantity>
+    </item>
+    <item>
+      <sku>PEN-042</sku>
+      <quantity>3</quantity>
+    </item>
+  </items>
+</order>`,
+      responseExample:
+`<?xml version="1.0" encoding="UTF-8"?>
+<orderConfirmation>
+  <orderId>ord_12345</orderId>
+  <status>confirmed</status>
+  <total>99.50</total>
+  <estimatedDelivery>2025-04-15</estimatedDelivery>
+</orderConfirmation>`,
     };
 
     // Helpful for debugging from devtools:

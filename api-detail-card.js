@@ -359,6 +359,92 @@ const TEMPLATE = `
     }
   }
 
+  /* Format badge (sits in the top-right of request/response bodies). */
+  .format-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+    padding: 3px 8px;
+    font-family: var(--api-card-code-font-family);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    background: var(--api-card-bg);
+    border: 1px solid var(--api-card-border);
+    border-radius: 5px;
+    color: var(--api-card-muted);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* Light-theme format colors. */
+  .format-badge[data-format="json"] {
+    color: #1d4ed8;
+    background: #dbeafe;
+    border-color: #93c5fd;
+  }
+  .format-badge[data-format="xml"] {
+    color: #9a3412;
+    background: #ffedd5;
+    border-color: #fdba74;
+  }
+  .format-badge[data-format="form"] {
+    color: #166534;
+    background: #dcfce7;
+    border-color: #86efac;
+  }
+  .format-badge[data-format="text"] {
+    color: #57606a;
+    background: #f6f8fa;
+    border-color: #d0d7de;
+  }
+
+  /* Dark-theme format colors. */
+  :host([theme="dark"]) .format-badge[data-format="json"] {
+    color: #93c5fd;
+    background: rgba(96, 165, 250, 0.14);
+    border-color: rgba(96, 165, 250, 0.4);
+  }
+  :host([theme="dark"]) .format-badge[data-format="xml"] {
+    color: #fdba74;
+    background: rgba(251, 146, 60, 0.14);
+    border-color: rgba(251, 146, 60, 0.4);
+  }
+  :host([theme="dark"]) .format-badge[data-format="form"] {
+    color: #86efac;
+    background: rgba(74, 222, 128, 0.12);
+    border-color: rgba(74, 222, 128, 0.4);
+  }
+  :host([theme="dark"]) .format-badge[data-format="text"] {
+    color: #8b949e;
+    background: rgba(139, 148, 158, 0.12);
+    border-color: rgba(139, 148, 158, 0.4);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :host([theme="auto"]) .format-badge[data-format="json"] {
+      color: #93c5fd;
+      background: rgba(96, 165, 250, 0.14);
+      border-color: rgba(96, 165, 250, 0.4);
+    }
+    :host([theme="auto"]) .format-badge[data-format="xml"] {
+      color: #fdba74;
+      background: rgba(251, 146, 60, 0.14);
+      border-color: rgba(251, 146, 60, 0.4);
+    }
+    :host([theme="auto"]) .format-badge[data-format="form"] {
+      color: #86efac;
+      background: rgba(74, 222, 128, 0.12);
+      border-color: rgba(74, 222, 128, 0.4);
+    }
+    :host([theme="auto"]) .format-badge[data-format="text"] {
+      color: #8b949e;
+      background: rgba(139, 148, 158, 0.12);
+      border-color: rgba(139, 148, 158, 0.4);
+    }
+  }
+
   /* Copy button may sit on top of code; ensure spacing on small screens */
   @media (max-width: 480px) {
     .card { padding: 16px; }
@@ -404,7 +490,16 @@ const TEMPLATE = `
       <span class="toggle-icon" aria-hidden="true">▾</span>
     </button>
     <div class="section-content" data-section-content="request">
-      <pre class="code-block"><code data-request-example></code></pre>
+      <div class="code-panel">
+        <span
+          class="format-badge"
+          data-format-badge
+          data-format="json"
+          part="format-badge"
+          hidden
+        >JSON</span>
+        <pre class="code-block"><code data-request-example></code></pre>
+      </div>
     </div>
   </section>
 
@@ -420,7 +515,16 @@ const TEMPLATE = `
       <span class="toggle-icon" aria-hidden="true">▾</span>
     </button>
     <div class="section-content" data-section-content="response">
-      <pre class="code-block"><code data-response-example></code></pre>
+      <div class="code-panel">
+        <span
+          class="format-badge"
+          data-format-badge
+          data-format="json"
+          part="format-badge"
+          hidden
+        >JSON</span>
+        <pre class="code-block"><code data-response-example></code></pre>
+      </div>
     </div>
   </section>
 
@@ -570,6 +674,55 @@ function formatFormBodyForDisplay(obj) {
     .join('\n');
 }
 
+/**
+ * Maps a Content-Type string to a logical format key.
+ * Returns one of: "json", "form", "xml", "text".
+ */
+function getBodyFormat(contentType) {
+  const t = String(contentType || '').toLowerCase().trim();
+  if (t === 'application/x-www-form-urlencoded') return 'form';
+  if (t === 'application/xml' || t === 'text/xml') return 'xml';
+  if (t === 'application/json' || t === '') return 'json';
+  return 'text';
+}
+
+/**
+ * Returns the canonical Content-Type header value for a format key.
+ */
+function formatToContentType(format) {
+  switch (format) {
+    case 'xml': return 'application/xml';
+    case 'form': return 'application/x-www-form-urlencoded';
+    case 'text': return 'text/plain';
+    case 'json':
+    default: return 'application/json';
+  }
+}
+
+/**
+ * Escape a string for inclusion inside a single-quoted shell argument.
+ */
+function shellEscape(s) {
+  return String(s).replace(/'/g, "'\\''");
+}
+
+/**
+ * Escape a string for inclusion inside a JS template literal (`...`).
+ */
+function jsTemplateEscape(s) {
+  return String(s)
+    .replace(/\\/g, '\\\\')
+    .replace(/`/g, '\\`')
+    .replace(/\$\{/g, '\\${');
+}
+
+/**
+ * Escape a string for inclusion inside a Python triple-quoted literal.
+ */
+function pyTripleEscape(s) {
+  return String(s).replace(/\\/g, '\\\\').replace(/'''/g, "\\'\\'\\'");
+}
+
 function buildDefaultCodeExamples({
   method,
   endpoint,
@@ -577,72 +730,11 @@ function buildDefaultCodeExamples({
   requestContentType,
 }) {
   const url = `https://example.com${endpoint || ''}`;
-  const isForm =
-    String(requestContentType || '')
-      .toLowerCase()
-      .trim() === 'application/x-www-form-urlencoded';
+  const format = getBodyFormat(requestContentType);
+  const contentType = formatToContentType(format);
   const hasBody =
     method !== 'GET' && method !== 'HEAD' && requestExample != null;
-  const bodyObj = hasBody ? requestExample : null;
-  const bodyStr = bodyObj != null ? JSON.stringify(bodyObj) : '';
 
-  // ---- cURL ----
-  let curl;
-  if (bodyObj != null && isForm) {
-    // application/x-www-form-urlencoded: one --data-urlencode per field.
-    const pairs = Object.entries(bodyObj)
-      .map(([k, v]) => {
-        const value = v == null ? '' : String(v);
-        return `  --data-urlencode '${k}=${value.replace(/'/g, "'\\''")}'`;
-      })
-      .join(' \\\n');
-    curl =
-      `curl -X ${method} "${url}" \\\n` +
-      `  --header 'Content-Type: application/x-www-form-urlencoded' \\\n` +
-      pairs;
-  } else if (bodyObj != null) {
-    curl =
-      `curl -X ${method} "${url}" \\\n` +
-      `  -H "Content-Type: application/json" \\\n` +
-      `  -d '${bodyStr.replace(/'/g, "'\\''")}'`;
-  } else {
-    curl = `curl -X ${method} "${url}"`;
-  }
-
-  // ---- JavaScript fetch ----
-  let js;
-  if (bodyObj != null && isForm) {
-    const appends = Object.entries(bodyObj)
-      .map(([k, v]) => {
-        const value = v == null ? '' : String(v);
-        return `params.append('${k}', '${value.replace(/'/g, "'\\''")}');`;
-      })
-      .join('\n');
-    js =
-      `const params = new URLSearchParams();\n${appends}\n\n` +
-      `const response = await fetch('${url}', {\n` +
-      `  method: '${method}',\n` +
-      `  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },\n` +
-      `  body: params\n` +
-      `});\n` +
-      `const data = await response.json();\nconsole.log(data);`;
-  } else if (bodyObj != null) {
-    js =
-      `const response = await fetch('${url}', {\n` +
-      `  method: '${method}',\n` +
-      `  headers: { 'Content-Type': 'application/json' },\n` +
-      `  body: JSON.stringify(${bodyStr})\n` +
-      `});\n` +
-      `const data = await response.json();\nconsole.log(data);`;
-  } else {
-    js =
-      `const response = await fetch('${url}', {\n` +
-      `  method: '${method}'\n` +
-      `});\n` +
-      `const data = await response.json();\nconsole.log(data);`;
-  }
-
-  // ---- Python requests ----
   const pyMethod = {
     GET: 'get',
     POST: 'post',
@@ -653,9 +745,94 @@ function buildDefaultCodeExamples({
     OPTIONS: 'options',
   }[method] || method.toLowerCase();
 
+  // For XML the response is typically read as text rather than JSON.
+  const responseExtract = format === 'xml' ? 'response.text' : 'response.json()';
+  const pyPrint = format === 'xml' ? 'response.text' : 'response.json()';
+
+  // ---- cURL ----
+  let curl;
+  if (!hasBody) {
+    curl = `curl -X ${method} "${url}"`;
+  } else if (format === 'form' && typeof requestExample === 'object') {
+    // application/x-www-form-urlencoded: one --data-urlencode per field.
+    const pairs = Object.entries(requestExample)
+      .map(([k, v]) => {
+        const value = v == null ? '' : String(v);
+        return `  --data-urlencode '${k}=${shellEscape(value)}'`;
+      })
+      .join(' \\\n');
+    curl =
+      `curl -X ${method} "${url}" \\\n` +
+      `  --header 'Content-Type: application/x-www-form-urlencoded' \\\n` +
+      pairs;
+  } else if (format === 'xml') {
+    const xml = String(requestExample);
+    curl =
+      `curl -X ${method} "${url}" \\\n` +
+      `  -H "Content-Type: ${contentType}" \\\n` +
+      `  -d '${shellEscape(xml)}'`;
+  } else {
+    // JSON (default)
+    const json = JSON.stringify(requestExample);
+    curl =
+      `curl -X ${method} "${url}" \\\n` +
+      `  -H "Content-Type: ${contentType}" \\\n` +
+      `  -d '${shellEscape(json)}'`;
+  }
+
+  // ---- JavaScript fetch ----
+  let js;
+  if (!hasBody) {
+    js =
+      `const response = await fetch('${url}', {\n` +
+      `  method: '${method}'\n` +
+      `});\n` +
+      `const data = await ${responseExtract};\nconsole.log(data);`;
+  } else if (format === 'form' && typeof requestExample === 'object') {
+    const appends = Object.entries(requestExample)
+      .map(([k, v]) => {
+        const value = v == null ? '' : String(v);
+        return `params.append('${k}', '${shellEscape(value)}');`;
+      })
+      .join('\n');
+    js =
+      `const params = new URLSearchParams();\n${appends}\n\n` +
+      `const response = await fetch('${url}', {\n` +
+      `  method: '${method}',\n` +
+      `  headers: { 'Content-Type': '${contentType}' },\n` +
+      `  body: params\n` +
+      `});\n` +
+      `const data = await ${responseExtract};\nconsole.log(data);`;
+  } else if (format === 'xml') {
+    const xml = String(requestExample);
+    js =
+      `const response = await fetch('${url}', {\n` +
+      `  method: '${method}',\n` +
+      `  headers: { 'Content-Type': '${contentType}' },\n` +
+      `  body: \`${jsTemplateEscape(xml)}\`\n` +
+      `});\n` +
+      `const data = await ${responseExtract};\nconsole.log(data);`;
+  } else {
+    // JSON (default)
+    const json = JSON.stringify(requestExample);
+    js =
+      `const response = await fetch('${url}', {\n` +
+      `  method: '${method}',\n` +
+      `  headers: { 'Content-Type': '${contentType}' },\n` +
+      `  body: JSON.stringify(${json})\n` +
+      `});\n` +
+      `const data = await ${responseExtract};\nconsole.log(data);`;
+  }
+
+  // ---- Python requests ----
   let py;
-  if (bodyObj != null && isForm) {
-    const pyBody = JSON.stringify(bodyObj, null, 4)
+  if (!hasBody) {
+    py =
+      `import requests\n\n` +
+      `response = requests.${pyMethod}('${url}')\n` +
+      `print(${pyPrint})`;
+  } else if (format === 'form' && typeof requestExample === 'object') {
+    const pyBody = JSON.stringify(requestExample, null, 4)
       .split('\n')
       .map((line, i) => (i === 0 ? line : '    ' + line))
       .join('\n');
@@ -665,20 +842,27 @@ function buildDefaultCodeExamples({
       `    '${url}',\n` +
       `    data=${pyBody}\n` +
       `)\n` +
-      `print(response.json())`;
-  } else if (bodyObj != null) {
+      `print(${pyPrint})`;
+  } else if (format === 'xml') {
+    const xml = String(requestExample);
     py =
       `import requests\n\n` +
       `response = requests.${pyMethod}(\n` +
       `    '${url}',\n` +
-      `    json=${JSON.stringify(bodyObj, null, 4)}\n` +
+      `    headers={'Content-Type': '${contentType}'},\n` +
+      `    data='''${pyTripleEscape(xml)}'''\n` +
       `)\n` +
-      `print(response.json())`;
+      `print(${pyPrint})`;
   } else {
+    // JSON (default)
+    const pyBody = JSON.stringify(requestExample, null, 4);
     py =
       `import requests\n\n` +
-      `response = requests.${pyMethod}('${url}')\n` +
-      `print(response.json())`;
+      `response = requests.${pyMethod}(\n` +
+      `    '${url}',\n` +
+      `    json=${pyBody}\n` +
+      `)\n` +
+      `print(${pyPrint})`;
   }
 
   return { curl, javascript: js, python: py };
@@ -875,11 +1059,21 @@ class ApiDetailCard extends HTMLElement {
     const responseExample =
       'responseExample' in cfg ? cfg.responseExample : undefined;
 
-    // Request body content type. Defaults to JSON for backwards compatibility;
-    // set to "application/x-www-form-urlencoded" for OAuth-style endpoints.
-    const rawContentType =
-      cfg.requestContentType ?? attr('request-content-type') ?? 'application/json';
-    const requestContentType = String(rawContentType).toLowerCase().trim();
+    // Body content types. Defaults to JSON for backwards compatibility.
+    // Auto-detect XML when the example is an XML-looking string and no
+    // explicit content type was supplied.
+    const autoDetect = (example) =>
+      typeof example === 'string' && example.trim().startsWith('<')
+        ? 'application/xml'
+        : 'application/json';
+
+    const requestContentType = String(
+      cfg.requestContentType ?? attr('request-content-type') ?? autoDetect(requestExample)
+    ).toLowerCase().trim();
+
+    const responseContentType = String(
+      cfg.responseContentType ?? attr('response-content-type') ?? autoDetect(responseExample)
+    ).toLowerCase().trim();
 
     // codeExamples: when not supplied, auto-generate from method/endpoint/requestExample.
     let codeExamples = cfg.codeExamples;
@@ -918,6 +1112,7 @@ class ApiDetailCard extends HTMLElement {
       requestExample,
       requestContentType,
       responseExample,
+      responseContentType,
       codeExamples,
     };
   }
@@ -978,6 +1173,9 @@ class ApiDetailCard extends HTMLElement {
     // ---- Request Body ----
     const requestSection = root.querySelector('[data-request-section]');
     const requestEl = root.querySelector('[data-request-example]');
+    const requestBadge = root.querySelector(
+      '[data-request-section] [data-format-badge]'
+    );
     if (requestSection && requestEl) {
       if (config.requestExample !== undefined && config.requestExample !== null) {
         if (
@@ -987,8 +1185,13 @@ class ApiDetailCard extends HTMLElement {
           // Render form bodies as readable `key=value` lines, one per field.
           requestEl.textContent = formatFormBodyForDisplay(config.requestExample);
         } else {
-          requestEl.textContent = this.#safeStringify(config.requestExample);
+          // JSON, XML, and everything else: pass through as-is, then string.
+          requestEl.textContent =
+            typeof config.requestExample === 'string'
+              ? config.requestExample
+              : this.#safeStringify(config.requestExample);
         }
+        if (requestBadge) this.#setFormatBadge(requestBadge, config.requestContentType);
         requestSection.hidden = false;
       } else {
         requestSection.hidden = true;
@@ -998,9 +1201,16 @@ class ApiDetailCard extends HTMLElement {
     // ---- Response ----
     const responseSection = root.querySelector('[data-response-section]');
     const responseEl = root.querySelector('[data-response-example]');
+    const responseBadge = root.querySelector(
+      '[data-response-section] [data-format-badge]'
+    );
     if (responseSection && responseEl) {
       if (config.responseExample !== undefined && config.responseExample !== null) {
-        responseEl.textContent = this.#safeStringify(config.responseExample);
+        responseEl.textContent =
+          typeof config.responseExample === 'string'
+            ? config.responseExample
+            : this.#safeStringify(config.responseExample);
+        if (responseBadge) this.#setFormatBadge(responseBadge, config.responseContentType);
         responseSection.hidden = false;
       } else {
         responseSection.hidden = true;
@@ -1045,6 +1255,23 @@ class ApiDetailCard extends HTMLElement {
         return '[Unserializable value]';
       }
     }
+  }
+
+  /**
+   * Sets the format badge's label and color for a given Content-Type string.
+   * Format keys map to CSS via the `[data-format="…"]` attribute selectors.
+   */
+  #setFormatBadge(badgeEl, contentType) {
+    const FORMAT_LABELS = {
+      json: 'JSON',
+      xml: 'XML',
+      form: 'FORM',
+      text: 'TEXT',
+    };
+    const format = getBodyFormat(contentType);
+    badgeEl.textContent = FORMAT_LABELS[format] || 'TEXT';
+    badgeEl.dataset.format = format;
+    badgeEl.hidden = false;
   }
 
   /**

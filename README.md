@@ -136,6 +136,52 @@ will:
 See the **6. `application/x-www-form-urlencoded` body** section in
 `example.html` for a live, complete example.
 
+### XML request and response
+
+XML-based APIs (SOAP, RSS, classic CRUD services) are supported by setting
+the content type to `application/xml` (or `text/xml`). Pass the XML body as
+a string in `requestExample` / `responseExample`:
+
+```js
+card.config = {
+  method: 'POST',
+  endpoint: '/api/v1/orders',
+  title: 'Create an order',
+  requestContentType: 'application/xml',
+  responseContentType: 'application/xml',
+  requestExample: `<?xml version="1.0" encoding="UTF-8"?>
+<order>
+  <customer>Ada Lovelace</customer>
+</order>`,
+  responseExample: `<?xml version="1.0" encoding="UTF-8"?>
+<orderConfirmation>
+  <orderId>ord_12345</orderId>
+  <status>confirmed</status>
+</orderConfirmation>`,
+};
+```
+
+With XML the auto-generated samples set the `Content-Type: application/xml`
+header and read the response with `response.text` (instead of `.json()`).
+When a body string starts with `<`, `responseContentType` is auto-detected
+as XML even if not set explicitly.
+
+See the **7. `application/xml` request and response** section in
+`example.html` for a live, complete example.
+
+### Format badges
+
+Both the Request Body and Response panels display a small format badge in
+their top-right corner, in the same position as the cURL tab's Copy button.
+Each format uses a distinct color in both light and dark themes:
+
+| Format | Label | Light theme         | Dark theme                 |
+| ------ | ----- | ------------------- | -------------------------- |
+| JSON   | JSON  | Blue (`#1d4ed8`)    | Brighter blue on translucent |
+| XML    | XML   | Orange (`#9a3412`)  | Brighter orange on translucent |
+| Form   | FORM  | Green (`#166534`)   | Brighter green on translucent |
+| Text   | TEXT  | Neutral gray        | Lighter gray on translucent  |
+
 ## Configuration object
 
 ```ts
@@ -156,9 +202,16 @@ type Config = {
                                               // will then be rendered as key=value lines
                                               // and code samples use --data-urlencode /
                                               // URLSearchParams / requests data=.
+                                              // Set to "application/xml" / "text/xml"
+                                              // for XML endpoints.
+  responseContentType?: string;               // Same set of values as
+                                              // requestContentType, for the response.
+                                              // Auto-detects application/xml when
+                                              // responseExample is an XML-looking string.
   requestExample?: unknown;                   // Rendered as JSON (or as key=value
-                                              // when requestContentType is form-urlencoded)
-  responseExample?: unknown;                  // Rendered as JSON
+                                              // when requestContentType is form-urlencoded,
+                                              // or as raw text when it's XML)
+  responseExample?: unknown;                  // Same logic as requestExample.
   codeExamples?: {
     curl?: string;
     javascript?: string;
