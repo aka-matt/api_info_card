@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>api-detail-card · Demo</title>
+  <style>
+    /* 宿主页面基础样式（不侵入 Shadow DOM） */
+    :root {
+      --page-bg: #f6f8fa;
+      --page-text: #1f2328;
+      --page-muted: #57606a;
+      --page-accent: #0969da;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page-bg: #0d1117;
+        --page-text: #e6edf3;
+        --page-muted: #8b949e;
+        --page-accent: #58a6ff;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, sans-serif;
+      background: var(--page-bg);
+      color: var(--page-text);
+      line-height: 1.5;
+      padding: 32px 16px 80px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 28px;
+      margin: 0 0 8px 0;
+    }
+
+    .lead {
+      color: var(--page-muted);
+      margin: 0 0 32px 0;
+      font-size: 15px;
+    }
+
+    h2 {
+      font-size: 18px;
+      margin: 36px 0 12px 0;
+      color: var(--page-text);
+    }
+
+    .note {
+      padding: 12px 14px;
+      border: 1px dashed var(--page-muted);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--page-muted);
+      background: transparent;
+      margin: 12px 0 24px 0;
+    }
+
+    /* 自定义 CSS Variables demo：紫色主题卡片 */
+    api-detail-card.brand {
+      --api-card-bg: #ffffff;
+      --api-card-text: #1e1b4b;
+      --api-card-muted: #6d28d9;
+      --api-card-border: #c4b5fd;
+      --api-card-radius: 14px;
+      --api-card-shadow: 0 8px 24px rgba(124, 58, 237, 0.18);
+      --api-card-accent: #7c3aed;
+      --api-card-code-bg: #f5f3ff;
+      --api-card-font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --api-card-code-font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      api-detail-card.brand {
+        --api-card-bg: #1e1b4b;
+        --api-card-text: #ede9fe;
+        --api-card-muted: #c4b5fd;
+        --api-card-border: #4c1d95;
+        --api-card-code-bg: #2e1065;
+      }
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 8px 0 16px 0;
+    }
+
+    .controls button {
+      appearance: none;
+      border: 1px solid var(--page-muted);
+      background: transparent;
+      color: var(--page-text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .controls button:hover { border-color: var(--page-accent); }
+
+    /* 响应式：在宽屏上让两个并排的卡片看起来更紧凑 */
+    @media (min-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>api-detail-card</h1>
+    <p class="lead">
+      A small, framework-free Web Component for embedding API documentation
+      cards on any static site. The demo below is fully self-contained — open
+      this file directly in a browser, no build step needed.
+    </p>
+
+    <h2>1. Light theme · POST (via attributes)</h2>
+    <p class="note">
+      The most basic usage: pass attributes directly. No JavaScript required.
+    </p>
+
+    <api-detail-card
+      method="POST"
+      endpoint="/v1/chat/completions"
+      title="Create chat completion"
+      description="Creates a model response for the given chat conversation."
+      theme="light"
+    ></api-detail-card>
+
+    <h2>2. Dark theme · GET (with full config)</h2>
+    <p class="note">
+      Uses the <code>theme="dark"</code> attribute and a complete config
+      object set via JavaScript.
+    </p>
+
+    <api-detail-card id="card-get" theme="dark"></api-detail-card>
+
+    <h2>3. Custom CSS variables (brand styling)</h2>
+    <p class="note">
+      The same component, restyled with custom CSS variables.
+    </p>
+
+    <api-detail-card
+      id="card-brand"
+      class="brand"
+      theme="auto"
+    ></api-detail-card>
+
+    <h2>4. Dynamic re-render via <code>config</code></h2>
+    <p class="note">
+      Click the buttons below to swap the card's configuration at runtime.
+      The component re-renders automatically on assignment.
+    </p>
+
+    <div class="controls">
+      <button data-preset="users">List Users (GET)</button>
+      <button data-preset="user">Get User (GET)</button>
+      <button data-preset="create">Create User (POST)</button>
+      <button data-preset="delete">Delete User (DELETE)</button>
+    </div>
+
+    <api-detail-card id="card-dynamic" theme="auto"></api-detail-card>
+
+    <h2>5. Auto theme (follows system)</h2>
+    <p class="note">
+      Toggle your operating system's appearance to see this card adapt.
+    </p>
+
+    <api-detail-card
+      id="card-auto"
+      method="PATCH"
+      endpoint="/v1/users/{id}"
+      title="Update user"
+      description="Updates an existing user record. Provide only the fields you want to change."
+      theme="auto"
+    ></api-detail-card>
+  </div>
+
+  <script type="module" src="./api-detail-card.js"></script>
+  <script type="module">
+    import { ApiDetailCard } from './api-detail-card.js';
+
+    // -------- 2. Dark theme GET --------
+    const getCard = document.getElementById('card-get');
+    getCard.config = {
+      method: 'GET',
+      endpoint: '/v1/users/{user_id}',
+      title: 'Retrieve a user',
+      description:
+        'Get information about a specific user identified by their unique ID.',
+      parameters: [
+        {
+          name: 'user_id',
+          type: 'string',
+          required: true,
+          description: 'The unique identifier of the user.',
+        },
+        {
+          name: 'include',
+          type: 'string',
+          required: false,
+          description:
+            'Comma-separated list of related resources to embed (e.g. "posts,comments").',
+        },
+        {
+          name: 'expand',
+          type: 'array',
+          required: false,
+          description: 'List of fields to expand inline instead of returning IDs.',
+        },
+      ],
+      requestExample: null,
+      responseExample: {
+        id: 'usr_01HXY2N4K8QZ',
+        name: 'Ada Lovelace',
+        email: 'ada@example.com',
+        role: 'admin',
+        created_at: '2025-03-12T09:21:00Z',
+      },
+    };
+
+    // -------- 3. Brand-styled card --------
+    const brandCard = document.getElementById('card-brand');
+    brandCard.config = {
+      method: 'PUT',
+      endpoint: '/v1/settings/profile',
+      title: 'Update profile settings',
+      description:
+        'Replace the current profile settings with the provided values.',
+      parameters: [
+        {
+          name: 'display_name',
+          type: 'string',
+          required: true,
+          description: 'The publicly visible display name.',
+        },
+        {
+          name: 'locale',
+          type: 'string',
+          required: false,
+          description: 'A BCP-47 locale code (e.g. "en-US").',
+        },
+      ],
+      requestExample: {
+        display_name: 'Grace Hopper',
+        locale: 'en-US',
+      },
+      responseExample: {
+        ok: true,
+        updated_at: '2025-04-02T12:00:00Z',
+      },
+    };
+
+    // -------- 4. Dynamic re-render presets --------
+    const presets = {
+      users: {
+        method: 'GET',
+        endpoint: '/v1/users',
+        title: 'List users',
+        description: 'Returns a paginated list of users in your workspace.',
+        parameters: [
+          { name: 'limit', type: 'integer', required: false, description: 'Maximum number of users to return (1–100).' },
+          { name: 'cursor', type: 'string', required: false, description: 'Pagination cursor from a previous response.' },
+        ],
+        requestExample: null,
+        responseExample: {
+          data: [
+            { id: 'usr_1', name: 'Ada Lovelace' },
+            { id: 'usr_2', name: 'Grace Hopper' },
+          ],
+          next_cursor: null,
+        },
+      },
+      user: {
+        method: 'GET',
+        endpoint: '/v1/users/{id}',
+        title: 'Retrieve a user',
+        description: 'Get information about a specific user.',
+        parameters: [
+          { name: 'id', type: 'string', required: true, description: 'The unique user ID.' },
+        ],
+        responseExample: {
+          id: 'usr_1',
+          name: 'Ada Lovelace',
+          email: 'ada@example.com',
+        },
+      },
+      create: {
+        method: 'POST',
+        endpoint: '/v1/users',
+        title: 'Create a user',
+        description: 'Creates a new user account.',
+        parameters: [
+          { name: 'name', type: 'string', required: true, description: 'Full name of the user.' },
+          { name: 'email', type: 'string', required: true, description: 'A unique email address.' },
+          { name: 'role', type: 'string', required: false, description: 'One of: admin, member, guest.' },
+        ],
+        requestExample: {
+          name: 'Linus Torvalds',
+          email: 'linus@example.com',
+          role: 'admin',
+        },
+        responseExample: {
+          id: 'usr_3',
+          name: 'Linus Torvalds',
+          email: 'linus@example.com',
+          role: 'admin',
+        },
+      },
+      delete: {
+        method: 'DELETE',
+        endpoint: '/v1/users/{id}',
+        title: 'Delete a user',
+        description: 'Permanently removes a user account.',
+        parameters: [
+          { name: 'id', type: 'string', required: true, description: 'The unique user ID.' },
+        ],
+        requestExample: null,
+        responseExample: {
+          deleted: true,
+          id: 'usr_3',
+        },
+      },
+    };
+
+    const dynamicCard = document.getElementById('card-dynamic');
+    dynamicCard.config = presets.users;
+
+    document.querySelectorAll('.controls button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = presets[btn.dataset.preset];
+        if (preset) dynamicCard.config = preset;
+      });
+    });
+
+    // -------- 5. Auto theme via attribute only --------
+    // Reuses attributes set in HTML; nothing extra needed here.
+
+    // Helpful for debugging from devtools:
+    window.__apiCardClass = ApiDetailCard;
+  </script>
+</body>
+</html>
