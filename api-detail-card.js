@@ -1,9 +1,9 @@
 /**
  * <api-detail-card>
  * --------------------------------------------------------------------
- * 原生 Web Component 实现的 API 详情卡片。
+ * API detail card implemented as a native Web Component.
  *
- * 用法：
+ * Usage:
  *   <script type="module" src="./api-detail-card.js"></script>
  *   <api-detail-card
  *     method="POST"
@@ -12,11 +12,11 @@
  *     description="Creates a model response for the given conversation."
  *   ></api-detail-card>
  *
- * 也支持通过 JS 属性传入完整配置：
+ * A full configuration can also be passed via a JavaScript property:
  *   card.config = { method, endpoint, title, description, parameters,
  *                   requestExample, responseExample, codeExamples }
  *
- * 主题：theme="light" | "dark" | "auto"
+ * Themes: theme="light" | "dark" | "auto"
  */
 
 const METHOD_COLORS = {
@@ -30,7 +30,7 @@ const METHOD_COLORS = {
 const TEMPLATE = `
 <style>
   :host {
-    /* 默认 CSS Variables，宿主可覆盖 */
+    /* Default CSS Variables; the host page can override them. */
     --api-card-bg: #ffffff;
     --api-card-text: #1f2328;
     --api-card-muted: #57606a;
@@ -56,7 +56,7 @@ const TEMPLATE = `
 
   :host([hidden]) { display: none; }
 
-  /* Dark theme 通过 attribute 显式控制 */
+  /* Dark theme is controlled explicitly via attribute. */
   :host([theme="dark"]) {
     --api-card-bg: #0d1117;
     --api-card-text: #e6edf3;
@@ -67,7 +67,7 @@ const TEMPLATE = `
     --api-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.4);
   }
 
-  /* auto 主题：跟随系统 */
+  /* auto theme: follows the system */
   @media (prefers-color-scheme: dark) {
     :host([theme="auto"]) {
       --api-card-bg: #0d1117;
@@ -494,25 +494,26 @@ const TEMPLATE = `
 `;
 
 /**
- * 复制文本，优先使用 Clipboard API，失败时 fallback 到 textarea + execCommand。
+ * Copies text. Tries the Clipboard API first, falls back to a temporary
+ * textarea + execCommand('copy') when the API is unavailable or fails.
  * @param {string} text
  * @returns {Promise<boolean>}
  */
 async function copyText(text) {
-  // 1. 尝试 Clipboard API
+  // 1. Try the Clipboard API
   if (navigator.clipboard && window.isSecureContext) {
     try {
       await navigator.clipboard.writeText(text);
       return true;
     } catch (_) {
-      // 落到下面的 fallback
+      // Fall through to the legacy fallback below.
     }
   }
 
-  // 2. Fallback: 临时 textarea + execCommand('copy')
+  // 2. Fallback: temporary textarea + execCommand('copy')
   const textarea = document.createElement('textarea');
   textarea.value = text;
-  // 避免页面跳动和被选中
+  // Avoid layout shift and the textarea being visibly selected.
   textarea.setAttribute('readonly', '');
   textarea.style.position = 'fixed';
   textarea.style.top = '0';
@@ -534,7 +535,7 @@ async function copyText(text) {
 }
 
 /**
- * 根据 method、endpoint 和 requestExample 生成默认代码示例。
+ * Builds default code examples from method, endpoint, and requestExample.
  */
 function buildDefaultCodeExamples({ method, endpoint, requestExample }) {
   const url = `https://example.com${endpoint || ''}`;
@@ -603,12 +604,12 @@ function buildDefaultCodeExamples({ method, endpoint, requestExample }) {
 }
 
 class ApiDetailCard extends HTMLElement {
-  /** 监听 attribute 变化，自动重新渲染 */
+  /** Observe attribute changes and re-render automatically. */
   static get observedAttributes() {
     return ['method', 'endpoint', 'title', 'description', 'theme'];
   }
 
-  /** 私有状态 */
+  /** Private state. */
   #config = null;
   #themeQuery = null;
   #themeListener = null;
@@ -621,10 +622,11 @@ class ApiDetailCard extends HTMLElement {
   }
 
   connectedCallback() {
-    // 渲染静态模板（开发者控制的内容，安全使用 innerHTML）
+    // Render the static template (developer-controlled content; safe to use innerHTML).
     this.shadowRoot.innerHTML = TEMPLATE;
 
-    // 监听系统主题变化（仅 auto 模式会真正用到，但为响应 attribute 变化统一处理）
+    // Listen for system theme changes. Only auto mode actually consumes this,
+    // but registering it uniformly keeps the lifecycle simple.
     this.#themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     this.#themeListener = () => {
       if (this.getAttribute('theme') === 'auto' && this.#rendered) {
@@ -634,11 +636,11 @@ class ApiDetailCard extends HTMLElement {
     if (this.#themeQuery.addEventListener) {
       this.#themeQuery.addEventListener('change', this.#themeListener);
     } else if (this.#themeQuery.addListener) {
-      // 兼容旧 API
+      // Legacy API fallback for older Safari.
       this.#themeQuery.addListener(this.#themeListener);
     }
 
-    // 单一委托事件监听，避免重复绑定
+    // Single delegated event listeners to avoid duplicate bindings.
     this.shadowRoot.addEventListener('click', this.#onClick);
     this.shadowRoot.addEventListener('keydown', this.#onKeydown);
 
@@ -654,7 +656,8 @@ class ApiDetailCard extends HTMLElement {
         this.#themeQuery.removeListener(this.#themeListener);
       }
     }
-    // DOM 销毁时影子 DOM 也会一并释放，无需额外 removeEventListener
+    // The shadow DOM is released together with the host element, so no
+    // additional removeEventListener calls are required here.
   }
 
   attributeChangedCallback(name, oldValue, newValue) {
@@ -663,8 +666,8 @@ class ApiDetailCard extends HTMLElement {
   }
 
   /**
-   * 通过 JS 属性一次性传入完整配置。
-   * 重新赋值会触发重新渲染。
+   * Pass a full configuration via a JavaScript property.
+   * Reassigning this property triggers an automatic re-render.
    */
   set config(value) {
     this.#config = value && typeof value === 'object' ? value : null;
@@ -675,7 +678,7 @@ class ApiDetailCard extends HTMLElement {
     return this.#config;
   }
 
-  // ============================ 事件处理 ============================
+  // ============================ Event handlers ============================
 
   #onClick = (event) => {
     const target = event.target.closest('[data-action]');
@@ -698,7 +701,7 @@ class ApiDetailCard extends HTMLElement {
   };
 
   #onKeydown = (event) => {
-    // Tab 切换的左右箭头支持
+    // Arrow-key navigation between tabs.
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     const tabEl = event.target.closest('[role="tab"]');
     if (!tabEl) return;
@@ -758,7 +761,7 @@ class ApiDetailCard extends HTMLElement {
     button.dataset.state = ok ? 'copied' : 'failed';
     button.disabled = true;
 
-    // 清理旧的定时器
+    // Clear any pending reset timer from a previous click.
     const prev = this.#copyResetTimers.get(button);
     if (prev) clearTimeout(prev);
     const timer = setTimeout(() => {
@@ -770,7 +773,7 @@ class ApiDetailCard extends HTMLElement {
     this.#copyResetTimers.set(button, timer);
   }
 
-  // ============================ 配置合并与渲染 ============================
+  // ============================ Config merging & rendering ============================
 
   #resolveConfig() {
     const attr = (name) => this.getAttribute(name);
@@ -791,7 +794,7 @@ class ApiDetailCard extends HTMLElement {
     const responseExample =
       'responseExample' in cfg ? cfg.responseExample : undefined;
 
-    // codeExamples：未提供时按 method/endpoint/requestExample 自动生成
+    // codeExamples: when not supplied, auto-generate from method/endpoint/requestExample.
     let codeExamples = cfg.codeExamples;
     if (
       !codeExamples ||
@@ -804,7 +807,7 @@ class ApiDetailCard extends HTMLElement {
         requestExample,
       });
     } else {
-      // 部分缺失时也补齐，避免 tab 显示空
+      // Fill in any missing entries so tabs never render empty.
       const defaults = buildDefaultCodeExamples({
         method,
         endpoint,
@@ -833,7 +836,7 @@ class ApiDetailCard extends HTMLElement {
     const config = this.#resolveConfig();
     const root = this.shadowRoot;
 
-    // ---- 标题 ----
+    // ---- Title ----
     const titleEl = root.querySelector('[data-title]');
     if (titleEl) {
       const hasTitle = !!config.title;
@@ -841,7 +844,7 @@ class ApiDetailCard extends HTMLElement {
       titleEl.hidden = !hasTitle;
     }
 
-    // ---- 描述 ----
+    // ---- Description ----
     const descEl = root.querySelector('[data-description]');
     if (descEl) {
       const hasDesc = !!config.description;
@@ -849,7 +852,7 @@ class ApiDetailCard extends HTMLElement {
       descEl.hidden = !hasDesc;
     }
 
-    // ---- HTTP Method 标签 ----
+    // ---- HTTP Method badge ----
     const methodEl = root.querySelector('[data-method]');
     if (methodEl) {
       methodEl.textContent = config.method;
@@ -870,7 +873,7 @@ class ApiDetailCard extends HTMLElement {
     const paramsList = root.querySelector('[data-params-list]');
     if (paramsSection && paramsList) {
       if (Array.isArray(config.parameters) && config.parameters.length > 0) {
-        // 清空（之前是开发控制模板，不存在用户数据，安全）
+        // Clear (this is the developer-controlled template, no user data, safe).
         paramsList.replaceChildren();
         config.parameters.forEach((param) => {
           const node = this.#buildParamRow(param);
@@ -920,7 +923,7 @@ class ApiDetailCard extends HTMLElement {
       });
       codeSection.hidden = !hasAny;
 
-      // 重置到第一个非空 tab
+      // Reset to the first non-empty tab.
       if (hasAny) {
         const firstNonEmpty = langs.find(
           (l) => (config.codeExamples[l] || '').length > 0
@@ -931,7 +934,8 @@ class ApiDetailCard extends HTMLElement {
   }
 
   /**
-   * 安全 JSON 序列化，循环引用或非法输入返回提示字符串。
+   * Safe JSON serialization. Returns a placeholder string for circular
+   * references or otherwise non-serializable input.
    */
   #safeStringify(value) {
     try {
@@ -946,7 +950,8 @@ class ApiDetailCard extends HTMLElement {
   }
 
   /**
-   * 构造单个参数行。所有内容均通过 textContent 写入，避免 XSS。
+   * Builds a single parameter row. All content is written via textContent
+   * to avoid XSS.
    */
   #buildParamRow(param) {
     if (!param || typeof param !== 'object') return null;
@@ -992,7 +997,7 @@ class ApiDetailCard extends HTMLElement {
   }
 }
 
-// 注册自定义元素
+// Register the custom element.
 if (!customElements.get('api-detail-card')) {
   customElements.define('api-detail-card', ApiDetailCard);
 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>api-detail-card · Demo</title>
   <style>
-    /* 宿主页面基础样式（不侵入 Shadow DOM） */
+    /* Host page base styles (does not penetrate the Shadow DOM). */
     :root {
       --page-bg: #f6f8fa;
       --page-text: #1f2328;
@@ -65,7 +65,7 @@
       margin: 12px 0 24px 0;
     }
 
-    /* 自定义 CSS Variables demo：紫色主题卡片 */
+    /* Custom CSS variables demo: purple-themed card. */
     api-detail-card.brand {
       --api-card-bg: #ffffff;
       --api-card-text: #1e1b4b;
@@ -115,7 +115,7 @@
     }
     .controls button:hover { border-color: var(--page-accent); }
 
-    /* 响应式：在宽屏上让两个并排的卡片看起来更紧凑 */
+    /* Responsive: keep two side-by-side cards compact on wide screens. */
     @media (min-width: 900px) {
       .grid { grid-template-columns: 1fr; }
     }
